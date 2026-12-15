@@ -1,0 +1,35 @@
+name: Build snbtpc EXE
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find PC project folder
+        id: find
+        shell: python
+        run: |
+          import glob, os, sys, zipfile
+          for z in sorted(glob.glob('*.zip')):
+              zipfile.ZipFile(z).extractall('unzipped')
+          hit = [r for r, _, fs in os.walk('.') if 'snbtpc.py' in fs and '.git' not in r.split(os.sep)]
+          if not hit:
+              print('snbtpc.py পাওয়া যায়নি')
+              sys.exit(1)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('dir=' + os.path.abspath(hit[0]) + '\n')
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pyinstaller pillow pyserial
+      - name: Build exe
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: |
+          pyinstaller --noconsole --onefile --name snbtpc --icon icon.ico --add-data "logo.png;." --hidden-import serial.tools.list_ports_windows snbtpc.py
+          Copy-Item dist\snbtpc.exe "$env:GITHUB_WORKSPACE\snbtpc.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snbtpc-EXE
+          path: snbtpc.exe
